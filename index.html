@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>러닝 수도쿠</title>
+<meta name="claude:search" content="휴대폰에서 한 손으로 푸는 수도쿠 퍼즐 페이지. 칸을 눌러 숫자나 메모를 넣고, 숫자를 누르면 같은 숫자의 가로·세로·박스가 어둡게 덮여 그 숫자가 들어갈 자리만 남는다. 테스트 버튼으로 저장점을 만들어 가정을 시험해 보고, 틀리면 저장점으로 한 번에 되돌린다. 흰 종이 위 검은 격자의 신문 퍼즐면 같은 모습.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 또렷하게, 달리면서 흔들리는 손가락과 햇빛 아래에서도 읽히도록
+   IDEA: 신문 퍼즐면 한 칸을 오려 손에 든 것
+   PICTURE: 화면 폭을 꽉 채운 9×9 판 그 자체
+   COLOUR and TYPE: 흰 종이·검은 잉크, 내 숫자는 파랑, 테스트 숫자는 주황 / 제목 Source Serif 4, 숫자는 시스템 산세리프
+   LAYOUT: 제목줄 → 판 → (테스트 띠) → 도구 4개 → 숫자 9개, 엄지가 닿는 아래쪽에 조작부 */
+:root{--bg:#f3f1ec;--paper:#fff;--ink:#141414;--mute:#6b6f76;--line:#141414;--thin:#c4c8cf;--blk:#d9dde3;--peer:#eef1f7;--user:#2456c8;--test:#d4511a;--same:#2456c8;--bad:#d11a2a;--badbg:#fde1e4;--shade:rgba(10,12,15,.5)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1114;--paper:#1b1e23;--ink:#eef0f3;--mute:#9aa1ab;--line:#000;--thin:#363c45;--blk:#2c313a;--peer:#22262d;--user:#7ea6ff;--test:#ff8a50;--same:#3d6fe0;--bad:#ff5a66;--badbg:#4a1d22;--shade:rgba(0,0,0,.65)}}
+:root[data-theme=dark]{--bg:#0f1114;--paper:#1b1e23;--ink:#eef0f3;--mute:#9aa1ab;--line:#000;--thin:#363c45;--blk:#2c313a;--peer:#22262d;--user:#7ea6ff;--test:#ff8a50;--same:#3d6fe0;--bad:#ff5a66;--badbg:#4a1d22;--shade:rgba(0,0,0,.65)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",system-ui,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none;overflow-x:clip}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--user);outline-offset:2px}
+[hidden]{display:none!important}
+.app{max-width:560px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:2px 2px 0}
+h1{font:700 26px/1.05 "Source Serif 4",Georgia,serif;margin:0;flex:1;letter-spacing:-.01em}
+.meta{display:flex;gap:8px;align-items:baseline;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);white-space:nowrap}
+#tm{color:var(--ink);font-weight:700;font-size:17px}
+.ghost{border:1.5px solid var(--ink);background:transparent;border-radius:999px;min-height:44px;padding:0 14px;font-weight:700;font-size:14px;white-space:nowrap}
+</style>
+<header class="top">
+  <h1>러닝 수도쿠</h1>
+  <div class="meta"><span id="lvl">보통</span><span id="tm">0:00</span></div>
+  <button id="newBtn" class="ghost">새 게임</button>
+</header>
+
+<style>
+.board{aspect-ratio:1/1;width:100%;background:var(--line);border:3px solid var(--line);border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:3px;overflow:hidden}
+.box{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:1px;background:var(--thin);min-height:0;overflow:hidden}
+.c{background:var(--paper);position:relative;min-height:0;overflow:hidden;line-height:1;display:flex;align-items:center;justify-content:center;font-size:clamp(22px,7.6vw,36px);font-weight:500;color:var(--user);cursor:pointer;font-variant-numeric:tabular-nums}
+.c.g{color:var(--ink);font-weight:700}
+.c.t{color:var(--test);font-weight:700}
+.c.peer{background:var(--peer)}
+.c.blk{background:var(--blk)}
+.c.bad{color:var(--bad)}
+.c.bad:not(.same){background:var(--badbg)}
+.c.same{background:var(--same);color:#fff}
+.c.same.t{text-decoration:underline 3px;text-underline-offset:4px}
+.c.sel{box-shadow:inset 0 0 0 3px var(--user)}
+.c.same.sel{box-shadow:inset 0 0 0 3px var(--ink)}
+.nt{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(9px,2.7vw,14px);font-weight:600;color:var(--mute);line-height:1;text-align:center;align-items:center}
+.nt span.h{color:#fff;background:var(--same);border-radius:3px;height:100%;display:flex;align-items:center;justify-content:center}
+.hint{margin:-4px 2px 0;font-size:13px;color:var(--mute)}
+</style>
+<div id="board" class="board" role="grid" aria-label="수도쿠 판"></div>
+<p class="hint">숫자를 누르면 같은 숫자의 가로·세로·박스가 회색으로 덮이고, 그 숫자가 들어갈 수 있는 흰 칸만 남아요.</p>
+
+<style>
+.testbar{display:flex;gap:8px;align-items:center;background:var(--test);color:#fff;border-radius:12px;padding:8px 8px 8px 12px}
+.tb-txt{flex:1;display:flex;flex-direction:column;font-size:12px;line-height:1.3}
+.tb-txt b{font-size:15px}
+.testbar button{border:0;border-radius:9px;min-height:46px;padding:0 10px;font-weight:700;font-size:14px;white-space:nowrap}
+#tFail{background:#fff;color:#b23e0c}
+#tOk{background:rgba(255,255,255,.22);color:#fff}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tools button{min-height:58px;border:0;border-radius:12px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--thin);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;font-weight:700}
+.tools svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#memo[aria-pressed=true]{background:var(--user);color:#fff;box-shadow:none}
+#test.live{background:var(--test);color:#fff;box-shadow:none}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.pad button{height:66px;border:0;border-radius:10px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--thin);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1}
+.pad b{font-size:30px;font-weight:600;color:var(--user)}
+.pad small{font-size:11px;color:var(--mute);margin-top:4px;font-weight:600}
+.pad button.on{background:var(--same);box-shadow:none}
+.pad button.on b,.pad button.on small{color:#fff}
+.pad button.done{opacity:.28}
+.memo-on .pad button{box-shadow:inset 0 0 0 2px var(--user)}
+.memo-on .pad b{font-size:21px;align-self:flex-start;margin-left:22%}
+</style>
+<div id="testBar" class="testbar" hidden>
+  <div class="tb-txt"><b id="tDepth">테스트 1단계</b><span>저장점 뒤 입력은 주황색</span></div>
+  <button id="tFail">틀림 · 복구</button>
+  <button id="tOk">맞음 · 확정</button>
+</div>
+<div class="tools">
+  <button id="undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>되돌리기</button>
+  <button id="erase"><svg viewBox="0 0 24 24"><path d="M20 20H9L3.5 14.5a2 2 0 0 1 0-2.8l8.2-8.2a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 18.8"/><path d="m8 9 7 7"/></svg>지우기</button>
+  <button id="memo" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span id="memoTxt">메모 끔</span></button>
+  <button id="test"><svg viewBox="0 0 24 24"><path d="M6 3v18"/><path d="M6 4h11l-2 4 2 4H6"/></svg><span id="testTxt">테스트</span></button>
+</div>
+<div id="pad" class="pad"></div>
+
+<style>
+.sheet{position:fixed;inset:0;background:var(--shade);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px max(16px,env(safe-area-inset-bottom));z-index:9}
+.card{background:var(--paper);border-radius:18px;padding:20px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font:700 26px/1.1 "Source Serif 4",Georgia,serif}
+.card p{margin:0;color:var(--mute)}
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lv small{display:block;font-size:11px;font-weight:600;opacity:.8;margin-top:2px}
+.card button{min-height:54px;border-radius:12px;border:0;background:var(--peer);font-weight:700;font-size:16px}
+.card .pri{background:var(--user);color:#fff}
+</style>
+<div id="sheet" class="sheet" hidden>
+  <div class="card" role="dialog" aria-label="새 게임">
+    <h2>새 게임</h2>
+    <p>지금 판은 사라져요. 난이도를 고르세요.</p>
+    <div class="lv" id="lvBtns"></div>
+    <button id="cancel">계속하기</button>
+  </div>
+</div>
+<div id="win" class="sheet" hidden>
+  <div class="card" role="dialog" aria-label="완성">
+    <h2>완성!</h2>
+    <p id="winTxt"></p>
+    <button id="again" class="pri">새 게임</button>
+    <button id="close">판 보기</button>
+  </div>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='runSudoku.v1';
+const LV=[['intro','입문',45],['easy','쉬움',38],['mid','보통',32],['hard','어려움',28],['expert','전문가',25],['master','마스터',22]];
+const GIV=Object.fromEntries(LV.map(l=>[l[0],l[2]])),LBL=Object.fromEntries(LV.map(l=>[l[0],l[1]]));
+$('lvBtns').innerHTML=LV.map(l=>`<button class="pri" data-d="${l[0]}">${l[1]}<small>힌트 ${l[2]}개${l[2]<25?'쯤':''}</small></button>`).join('');
+const R=i=>(i/9)|0,C=i=>i%9,B=i=>((((i/9)|0)/3)|0)*3+(((i%9)/3)|0);
+const PEERS=[];
+for(let i=0;i<81;i++){const s=[];for(let j=0;j<81;j++)if(j!==i&&(R(j)===R(i)||C(j)===C(i)||B(j)===B(i)))s.push(j);PEERS.push(s)}
+const pc=m=>{let c=0;while(m){m&=m-1;c++}return c};
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function search(g,limit,rand){
+  const a=g.slice(),rm=Array(9).fill(0),cm=Array(9).fill(0),bm=Array(9).fill(0);
+  for(let i=0;i<81;i++)if(a[i]){const m=1<<a[i];if((rm[R(i)]|cm[C(i)]|bm[B(i)])&m)return{n:0};rm[R(i)]|=m;cm[C(i)]|=m;bm[B(i)]|=m}
+  let n=0,first=null;
+  const rec=()=>{
+    let best=-1,mask=0,bc=10;
+    for(let i=0;i<81;i++)if(!a[i]){const m=~(rm[R(i)]|cm[C(i)]|bm[B(i)])&1022,c=pc(m);if(c<bc){bc=c;best=i;mask=m;if(c<2)break}}
+    if(best<0){n++;if(!first)first=a.slice();return}
+    if(bc===0)return;
+    const ds=[1,2,3,4,5,6,7,8,9];if(rand)shuf(ds);
+    const r=R(best),c=C(best),b=B(best);
+    for(const d of ds){const m=1<<d;if(!(mask&m))continue;a[best]=d;rm[r]|=m;cm[c]|=m;bm[b]|=m;rec();rm[r]^=m;cm[c]^=m;bm[b]^=m;a[best]=0;if(n>=limit)return}
+  };
+  rec();return{n,first};
+}
+function dig(t){
+  const sol=search(Array(81).fill(0),1,true).first,p=sol.slice();let giv=81;
+  for(const i of shuf([...Array(81).keys()])){if(giv<=t)break;const v=p[i];p[i]=0;if(search(p,2).n!==1)p[i]=v;else giv--}
+  return{p,sol,giv};
+}
+function generate(d){
+  const t=GIV[d]||32;let best=null;
+  for(let k=0;k<40;k++){const g=dig(t);if(!best||g.giv<best.giv)best=g;if(g.giv<=t)break}
+  return best;
+}
+
+let S=null,sel=-1,hl=0,memo=false,t0=null;
+const now=()=>S.el+(t0?Date.now()-t0:0);
+const fmt=ms=>{const s=Math.floor(ms/1000),h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const snap=()=>({b:S.b.slice(),n:S.n.slice(),m:S.m.slice()});
+const load=s=>{S.b=s.b.slice();S.n=s.n.slice();S.m=s.m.slice()};
+const push=()=>{S.hist.push({s:snap(),t:S.tests.slice()});if(S.hist.length>200)S.hist.shift()};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,el:now()}))}catch(e){}}
+
+function newGame(d){
+  const g=generate(d);
+  S={p:g.p,sol:g.sol,b:g.p.slice(),n:Array(81).fill(0),m:Array(81).fill(0),tests:[],hist:[],d,el:0,done:false};
+  sel=-1;hl=0;t0=Date.now();save();render();
+}
+
+/* build board */
+const board=$('board'),boxes=[],cells=[];
+for(let k=0;k<9;k++){const b=document.createElement('div');b.className='box';board.appendChild(b);boxes.push(b)}
+for(let i=0;i<81;i++){const c=document.createElement('div');c.className='c';c.dataset.i=i;c.setAttribute('role','gridcell');boxes[B(i)].appendChild(c);cells.push(c)}
+const pad=$('pad');
+pad.innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-label="${d}"><b>${d}</b><small></small></button>`).join('');
+const padBtns=[...pad.children];
+
+function render(){
+  const bad=new Set();
+  for(let i=0;i<81;i++)if(S.b[i])for(const j of PEERS[i])if(S.b[j]===S.b[i]){bad.add(i);break}
+  const shade=new Uint8Array(81);
+  if(hl){for(let i=0;i<81;i++)if(S.b[i]===hl)for(const j of PEERS[i])shade[j]=1;for(let i=0;i<81;i++)if(S.b[i]===hl)shade[i]=2}
+  else if(sel>=0){for(const j of PEERS[sel])shade[j]=3}
+  for(let i=0;i<81;i++){
+    const el=cells[i],v=S.b[i],n=S.n[i];
+    let cls='c';
+    if(S.p[i])cls+=' g';else if(v&&S.m[i])cls+=' t';
+    if(shade[i]===1)cls+=' blk';else if(shade[i]===2)cls+=' same';else if(shade[i]===3)cls+=' peer';
+    if(bad.has(i))cls+=' bad';
+    if(i===sel)cls+=' sel';
+    el.className=cls;
+    let k;
+    if(v)k=String(v);
+    else if(n){k='<div class="nt">';for(let d=1;d<=9;d++){const on=n>>d&1;k+=`<span class="${on&&hl===d?'h':''}">${on?d:''}</span>`}k+='</div>'}
+    else k='';
+    if(el._k!==k){el._k=k;if(v)el.textContent=k;else el.innerHTML=k}
+  }
+  const cnt=Array(10).fill(0);S.b.forEach(v=>cnt[v]++);
+  padBtns.forEach((b,x)=>{const d=x+1;b.classList.toggle('on',hl===d);b.classList.toggle('done',cnt[d]>=9);b.lastChild.textContent=cnt[d]>=9?'완료':`${9-cnt[d]}개`});
+  $('app').classList.toggle('memo-on',memo);
+  $('memo').setAttribute('aria-pressed',memo);$('memoTxt').textContent=memo?'메모 켬':'메모 끔';
+  const tl=S.tests.length;
+  $('testBar').hidden=!tl;$('tDepth').textContent=`테스트 ${tl}단계 진행 중`;
+  $('test').classList.toggle('live',tl>0);$('testTxt').textContent=tl?'한 단계 더':'테스트';
+  $('lvl').textContent=LBL[S.d]||'';
+}
+
+function checkWin(){
+  if(!S.b.every((v,i)=>v===S.sol[i]))return;
+  S.el=now();t0=null;S.done=true;S.tests=[];S.m.fill(0);sel=-1;hl=0;
+  $('winTxt').textContent=`${LBL[S.d]} · ${fmt(S.el)} 만에 풀었어요.`;$('win').hidden=false;
+}
+function input(d){
+  if(S.done)return;
+  if(sel<0||S.p[sel]){hl=hl===d?0:d;render();return}
+  if(memo){
+    if(S.b[sel]){hl=d;render();return}
+    push();S.n[sel]^=1<<d;hl=d;
+  }else{
+    if(S.b[sel]===d){hl=d;render();return}
+    push();S.b[sel]=d;S.n[sel]=0;S.m[sel]=S.tests.length;
+    for(const j of PEERS[sel])S.n[j]&=~(1<<d);
+    hl=d;checkWin();
+  }
+  save();render();
+}
+function erase(){
+  if(sel<0||S.p[sel]||(!S.b[sel]&&!S.n[sel]))return;
+  push();S.b[sel]=0;S.n[sel]=0;S.m[sel]=0;save();render();
+}
+function undo(){const h=S.hist.pop();if(!h)return;load(h.s);S.tests=h.t;save();render()}
+function testStart(){if(S.done)return;push();S.tests.push(snap());save();render()}
+function testFail(){if(!S.tests.length)return;push();const s=S.tests.pop();load(s);save();render()}
+function testOk(){
+  const k=S.tests.length;if(!k)return;push();S.tests.pop();
+  for(let i=0;i<81;i++)if(S.m[i]>=k)S.m[i]=k-1;save();render();
+}
+
+board.addEventListener('click',e=>{
+  const c=e.target.closest('.c');if(!c)return;const i=+c.dataset.i;
+  if(sel===i){sel=-1}else{sel=i;if(S.b[i])hl=S.b[i]}
+  render();
+});
+pad.addEventListener('click',e=>{const b=e.target.closest('button');if(b)input(+b.dataset.d)});
+$('undo').onclick=undo;$('erase').onclick=erase;
+$('memo').onclick=()=>{memo=!memo;render()};
+$('test').onclick=testStart;$('tFail').onclick=testFail;$('tOk').onclick=testOk;
+$('newBtn').onclick=()=>{$('sheet').hidden=false};
+$('cancel').onclick=()=>{$('sheet').hidden=true};
+$('sheet').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){$('sheet').hidden=true;newGame(b.dataset.d)}else if(e.target.id==='sheet')$('sheet').hidden=true});
+$('again').onclick=()=>{$('win').hidden=true;$('sheet').hidden=false};
+$('close').onclick=()=>{$('win').hidden=true;render()};
+document.addEventListener('keydown',e=>{
+  if(!S||!$('sheet').hidden)return;
+  if(/^[1-9]$/.test(e.key))input(+e.key);
+  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')erase();
+  else if(e.key==='n'||e.key==='m'){memo=!memo;render()}
+  else if(e.key==='z'||e.key==='u')undo();
+  else if(e.key.startsWith('Arrow')){e.preventDefault();if(sel<0)sel=40;else{let r=R(sel),c=C(sel);if(e.key==='ArrowUp')r=(r+8)%9;if(e.key==='ArrowDown')r=(r+1)%9;if(e.key==='ArrowLeft')c=(c+8)%9;if(e.key==='ArrowRight')c=(c+1)%9;sel=r*9+c}if(S.b[sel])hl=S.b[sel];render()}
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!S)return;
+  if(document.hidden){S.el=now();t0=null;save()}else if(!S.done)t0=Date.now();
+});
+setInterval(()=>{if(S)$('tm').textContent=fmt(now())},500);
+
+/* start: resume saved game if any */
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+const ok=s=>s&&['p','sol','b','n','m'].every(k=>Array.isArray(s[k])&&s[k].length===81)&&Array.isArray(s.tests)&&Array.isArray(s.hist);
+if(ok(saved)){S=saved;S.el=+S.el||0;if(!S.done)t0=Date.now();render()}
+else newGame('mid');
+$('tm').textContent=fmt(now());
+}
+</script>
+</body>
+</html>
